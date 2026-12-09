@@ -1,0 +1,44 @@
+@media (min-width: 768px) {
+  .page-container {
+    width: min(100% - 4rem, 75rem);
+  }
+  .hero {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hero-image {
+    max-block-size: none;
+  }
+  .workspace-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .role-header-title {
+    display: inline;
+  }
+}
+
+@media (min-width: 992px) {
+  .role-layout {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+  .sidebar {
+    display: flex;
+    position: sticky;
+    top: 0;
+    min-height: 100vh;
+    height: max-content;
+  }
+  .role-header .menu-toggle {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

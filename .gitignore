@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Local environment and credentials
+.env
+.env.*
+*.env
+*.env.*
+.envrc
+.pgpass
+pgpass.conf
+.pg_service.conf
+pg_service.conf
+postgresql.conf
+pg_hba.conf
+pg_ident.conf
+.secrets
+.secrets.*
+secrets/
+secrets.*
+credentials/
+credentials.*
+service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Generated output and caches
+dist/
+build/
+out/
+.next/
+.nuxt/
+.output/
+.svelte-kit/
+.vite/
+.turbo/
+coverage/
+*.tsbuildinfo
+*.log

@@ -1,0 +1,74 @@
+# Module 03 — Reference data and staff administration
+
+**Purpose** Maintain controlled classifications and an admin-managed technician roster. **Inputs** Category/priority names, priority rank, active flags, staff name/email, specialization, and availability. **Outputs** Active lookup data, provisioned staff profiles, and roster information for assignment.
+
+**Dependencies** [01](MODULE_01.md) for runtime and [02](MODULE_02.md) for account, token, activation and audit services. [04](MODULE_04.md) consumes lookups. [05](MODULE_05.md) owns ticket allocation and supplies the active-work predicate used in staff deactivation.
+
+## Frontend and application boundaries
+
+- **React.** Build admin Categories & Priorities and Staff Management screens with create/edit forms, roster filters, invitation, specialization/availability controls, and activation feedback via the Module 02 Users contract. Reuse [Module 01](MODULE_01.md)'s role layout, professional teal tokens, Axios client, field-error mapper, forms, tables, status chips, confirmation dialogs, and skeletons. Support loading, empty, error, confirmation, and success states. Retain safe inputs on recoverable errors, prevent duplicate submissions while pending, and announce results. At 320 px, verify labeled fields, visible focus, keyboard-operated filters and dialogs, and a legible table without page-level overflow.
+- **SOLID, DRY, and Clean Architecture.** Follow the [engineering standards](../ENGINEERING_STANDARDS.md) and [approved repository layout](../REPOSITORY_STRUCTURE.md). Express middleware uses Module 02's authentication, Admin authorization, and CSRF/Origin controls. Validators normalize and check allowlisted fields. Controllers map validated input and service outcomes to HTTP. Services own lookup and roster policy, conflict handling, and transactions. Repositories in `backend/src/models/` execute parameterized PostgreSQL queries on the service's transaction client. Reuse Module 02 account provisioning, hashing, tokens, activation/session revocation, mail, and audit services. Keep their implementation in Module 02.
+
+## Reference data rules
+
+- **Names and ranks.** Trim surrounding whitespace, reject blank names, and preserve display casing. Validate the PDF's name limits of 80 characters for categories and 30 for priorities. Apply the same case-insensitive comparison to create, update, and PostgreSQL uniqueness across active and inactive rows, separately for each lookup. Use a database-enforced normalized unique index or equivalent constraint. A priority rank must be a positive integer within the PostgreSQL `SMALLINT` range and be unique. A duplicate normalized name or occupied rank returns 409 and leaves both records unchanged, including on concurrent requests. A rank change never implicitly swaps or renumbers other priorities. Use 422 for malformed fields or invalid ranks.
+- **Deactivation and historical references.** Change the active flag and preserve the row, ID, and restrictive foreign keys. Existing complaints, technician specializations, and assignment history continue to resolve their references. Deactivation triggers no deletion, reassignment, or historical rewrite. Reject inactive categories for new complaint intake and new or changed staff specializations, and inactive priorities for new requested or confirmed selections. Module 04 rechecks lookup state at write time. Keep current inactive values visible where needed to explain historical or existing records. Deactivating a category does not cancel existing work. The treatment of new allocation on a ticket already classified under a later-deactivated category requires confirmation with Module 05 before enabling that case.
+
+## Staff onboarding and workforce boundaries
+
+- **Invitation and activation.** Admin-only `POST /staff` validates name and normalized email using Module 02's account rules and the dictionary limits of 100 and 254 characters respectively. The provisioning service creates an account that cannot sign in yet, a Staff profile with one active category, and the applicable audit entry atomically. Persist invitation token state through Module 02 and send mail after commit. Bind a single-use, expiring token to the invited account and purpose through Module 02's digest-based token service. Require secure credential setup, email verification and admin activation before sign-in. Reject expired, superseded, replayed, or wrong-account tokens without changing account state. When authorized reissue is defined, serialize issuance and invalidate the prior outstanding invitation as part of the replacement write. Keep tokens, links and credentials out of API responses and logs. Retain the pending account after a delivery failure and follow Module 02's sanitized mail failure handling. Public signup, password recovery, and verification resend must preserve all Staff onboarding gates.
+- **Availability as roster data.** `AVAILABLE` allows a technician to be considered for new work, subject to Module 05's account, category and ticket checks. `BUSY` blocks new assignments, including reassignment as a new assignee, while preserving current work and progress. `OFFLINE` blocks new assignments. Module 05 owns allocation and eligibility rechecks at write time. This module records availability and does not route work or change ticket states.
+- **Existing work and deactivation.** Preserve assignment rows, permissions for work already assigned when a technician becomes `BUSY`, and all history. An edit that changes specialization or moves a technician to `OFFLINE` must not implicitly cancel, transfer, or alter current tasks. While the active-work rule for these cases is unresolved, block those edits when active work exists or when the active-work check is unavailable. Use the Module 05 guard after it exists and serialize the check with the relevant staff update. Keep technician deactivation unavailable in the UI and reject it through Module 02's activation endpoint until the active-assignment guard is wired. Fail closed if the guard fails. Once wired, allow deactivation only when no blocking assignments remain, using the same transaction and coordination as Module 05's allocation check.
+
+## API requirements
+
+| Operation | Access, input, and result |
+| --- | --- |
+| `GET /categories` | Authenticated, optional active filter → 200 categories. |
+| `POST /categories` | Admin, name → 201 category. |
+| `PATCH /categories/:id` | Admin, name/active → 200 updated category. |
+| `GET /priorities` | Authenticated, optional active filter → 200 priorities. |
+| `POST /priorities` | Admin, name/rank → 201 priority. |
+| `PATCH /priorities/:id` | Admin, name/rank/active → 200 updated priority. |
+| `GET /staff` | Admin, categoryId/availability and pagination → 200 roster. |
+| `POST /staff` | Admin, name/email/categoryId → 201 invited staff. |
+| `PATCH /staff/:id` | Admin, categoryId/availability → 200 updated staff. |
+
+Apply the [shared API conventions](MODULE_OVERVIEW.md#api-conventions). Validate positive path and filter IDs, exact allowed availability values, boolean active values, and page/limit parameters with defaults 1/20 and maximum limit 100. Use fixed stable ordering with a unique ID tie-breaker. Order categories by normalized name, priorities by rank, and staff by normalized display name. Apply scope and filters before counts and pagination. Return only authorized lookup fields and the approved admin roster fields. Use 404 for missing referenced resources where applicable and 409 for conflicts. Reuse Module 02's activation endpoint and its denial behavior. Staff invitations do not introduce a new public endpoint.
+
+## PostgreSQL, concurrency, and audit
+
+- Create `categories` and `priorities` with stable IDs, active flags, normalized name uniqueness, and a unique positive `priorities.rank`. Create `staff_profiles` with a user PK/FK, required category FK, availability constraint, creation timestamp, and category/availability index. Keep lookup, staff, and complaint relations restrictive.
+- Use ordered migrations through Module 01's runner. Record each migration version atomically with its schema changes so rerunning the migration command is a no-op after success and a failed transaction can be retried. Seed Electrical, Plumbing, Internet, Cleaning, HVAC and Low, Medium, High at ranks 1–3. Track seed identities or versions independently of editable names/ranks, and make repeated or concurrent seed runs safe. Preserve administrator edits and active flags. Surface unexpected name/rank collisions without partial seeding.
+- Recheck affected reference and staff state inside each write transaction. Serialize conflicting PATCH operations against the same row, update supplied fields against current state, and rely on database constraints for concurrent duplicate names and ranks. Coordinate active-category checks with deactivation so the write evaluates a consistent lookup state. Once Module 05 is available, use the agreed locking boundary for staff edits, account deactivation, and new allocations. Keep all applicable writes and audit entries atomic.
+- Use Module 02's audit writer for committed administrative changes. Capture actor, action, affected entity, timestamp, and limited operational details such as changed fields, rank, availability, or activation state. Apply the [security standards](../SECURITY_STANDARDS.md) to redact personal data and exclude secrets, tokens, hashes and provider diagnostics. The activation audit stays with the Module 02 activation write.
+
+## Acceptance tests
+
+Exercise API, browser, and database behavior with synthetic records, a disposable PostgreSQL database, and Module 02's isolated mail adapter. Use controlled concurrent requests for conflict tests and a controlled clock for token expiry once the invitation contract is complete.
+
+| Area | Positive check | Negative check and observable result |
+| --- | --- | --- |
+| Categories and priorities | Create and edit valid values. Trim surrounding whitespace and preserve the display name's casing. | Reject case/space variants of existing names and duplicate ranks with 409. Reject blank or over-length names, invalid active flags and zero, negative, fractional or out-of-range ranks with 422. Verify unchanged rows after conflicts. |
+| Inactive values | Deactivate a referenced lookup, confirm history still resolves, then verify active lists exclude it and can show it where authorized. | Reject new intake/specialization or requested/confirmed priority selection using an inactive value at the owning API. Verify no historical row, assignment or reference changed. |
+| Invitation and atomicity | Admin creates one pending Staff account, profile and sanitized audit event. After secure credential setup, verification and activation, sign in through the Staff route for T03. | Reject duplicate or forbidden provisioning, role injection and inactive specialization. Force profile or audit write failure and verify no partial account/profile/audit commit or invitation email. Reject expired, replayed, and replaced tokens without activation. |
+| Availability and existing work | Save a valid specialization and roster status. Transition a working technician to `BUSY` and preserve their existing task access; verify new assignment denial when Module 05 is integrated. | Reject invalid states and unsafe specialization or `OFFLINE` changes when active work exists or its guard is unavailable. Verify no assignment ends or changes owner. |
+| Deactivation and concurrency | After Module 05 integration, allow authorized deactivation only after confirming no active work. Verify shared audit and session revocation. | Deny deactivation when the guard is missing, fails, or finds active work. Race deactivation against assignment and verify no new assignment commits to a deactivated technician. Race duplicate names/ranks and verify one valid commit and one conflict. |
+| Role, filters, and UI | Check authorized lookup reads, stable filtered roster pages and correct totals. Exercise loading, empty, dialog, validation and success states at 320 px with keyboard and visible focus. | Deny non-admin roster reads and writes, expired sessions, and writes missing CSRF. Reject invalid filters or pagination and verify that responses/logs expose no invitation secrets or unauthorized staff data. |
+| Migrations and seeds | Run the migrations and seeds twice, then rerun after an administrator changes a seeded label or active flag. Compare identities, row counts, and changed values. | Simulate a failed migration/seed or an occupied rank. Verify no partial version or seed commit and no overwritten administrator data after retry. |
+
+## Module completion checklist
+
+- [ ] Run the Module 01 build, ESLint and Prettier checks. Apply Module 03 migrations and seeds on disposable PostgreSQL twice. Record stable identities, counts and preserved administrator edits.
+- [ ] Exercise category and priority create/edit/deactivate in React. Verify normalized uniqueness, rank validation, historical references, and inactive-value denial at owning write paths where available.
+- [ ] Verify admin-only roster reads and writes, CSRF enforcement, supported filters, stable paging, scoped response fields, and sanitized audit output.
+- [ ] Record atomic invitation creation and rollback evidence. Verify credential, verification, expiry, reissue, and activation gates where the approved contract is ready and capture T03 after integrated onboarding.
+- [ ] Compare roster edits with current assignment behavior. Confirm `BUSY` preserves work and document guard-dependent tests pending Module 05, including unsafe edits and technician deactivation.
+- [ ] Record concurrent duplicate and conflicting write results. After Module 05 lands, verify allocation and deactivation cannot leave an assignment on a deactivated technician.
+- [ ] Verify accessible loading, empty, failure, confirmation, and success states at 320 px. Check OpenAPI and Postman against the existing routes and record test revision, role, fixture, environment, and any blocked checks.
+
+## Unresolved decisions and source alignment
+
+Confirm invitation expiry, authorized reissue and credential completion details, specialization changes and `OFFLINE` behavior for active work, and new allocation when a ticket's category was deactivated after intake. Track cross-module policies in the [implementation plan decision register](../MODULE_IMPLEMENTATION_PLAN.md#remaining-decisions).
+
+The PDF defines lookup management, seeded values, Staff onboarding and availability, preserved references, roles, and API contracts. The plan confirms the `BUSY` rule and the Module 02/05 handoff. See PDF pp. 8, 10–11, 17, 33–36, 42, 46, 53 and 57 and the [Module 03 implementation plan](../MODULE_IMPLEMENTATION_PLAN.md#module-3--reference-data-and-staff-administration).

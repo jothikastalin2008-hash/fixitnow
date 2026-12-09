@@ -1,0 +1,81 @@
+openapi: 3.1.0
+info:
+  title: FixItNow API
+  version: 0.1.0
+  description: Public service health. Feature resources will use the /api/v1 prefix.
+servers:
+  - url: http://127.0.0.1:3000
+    description: Local Express server
+paths:
+  /health:
+    get:
+      summary: Check API liveness
+      description: Public. Sends a basic service status without infrastructure details.
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: The API is responding.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [status]
+                    properties:
+                      status:
+                        const: ok
+              example:
+                data:
+                  status: ok
+        '403':
+          description: The request origin is forbidden.
+          $ref: '#/components/responses/Error'
+        '500':
+          description: Unexpected server error.
+          $ref: '#/components/responses/Error'
+components:
+  headers:
+    CorrelationID:
+      description: Server-generated identifier shared with request and error logs.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Error:
+      description: Structured error with a server correlation ID.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationID'
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message, correlationId]
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+                  correlationId:
+                    type: string
+                    format: uuid
+                  fields:
+                    type: object
+                    additionalProperties:
+                      type: string
