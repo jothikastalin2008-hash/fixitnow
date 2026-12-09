@@ -1,6 +1,6 @@
 # Acceptance criteria
 
-These scenarios come from PDF page 57. The initial T17 passed for the Module 01 foundation. T01–T16 are planned for their owning modules. Record results when an implemented slice supports the normal entry point.
+These scenarios come from PDF page 57. The initial T17 passed for Module 01. T01, T02, T03 with a verified Staff fixture, T13, and T15 passed for Module 02. Other cases remain planned for their owning modules.
 
 | ID | Scenario | Expected outcome |
 | --- | --- | --- |
@@ -23,5 +23,7 @@ These scenarios come from PDF page 57. The initial T17 passed for the Module 01 
 | T17 | Use mobile navigation | No page overflow and keyboard navigation works |
 
 The Module 01 working tree was verified with Chrome and Playwright on Windows at 320 px using the landing page and each workspace preview. The skip link, drawer controls, focus return on Escape, guide navigation, and table sorting worked by keyboard. All tested pages fit the viewport and the checked pages had zero axe WCAG A/AA violations. See the [verification record](modules/MODULE_01.md#verification-record).
+
+The Module 02 identity checks used disposable PostgreSQL, loopback SMTP, and generated Resident, Staff, and Admin accounts. T01 returned 409 with one account. T02 returned 403 without a cookie. T03 returned 200 and routed verified Staff to `/staff`. T13 returned 422 and retained the original password. T15 denied missing or incorrect CSRF with 403 and retained the prior profile. T03 will be repeated after onboarding and dashboard integration. See the [verification record](modules/MODULE_02.md#verification-record).
 
 Record case ID, revision, environment, role, fixture, expected and observed results, pass or fail, and sanitized evidence. Mark pending cases as planned or blocked and give the specific reason. Check integration outcomes in the database when the assertion concerns persistence, and use the browser for user-visible behavior.

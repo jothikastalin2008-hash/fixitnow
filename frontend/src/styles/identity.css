@@ -1,0 +1,116 @@
+.auth-layout {
+  display: grid;
+  gap: 0;
+  max-width: 60rem;
+  margin: 0 auto;
+}
+.auth-image {
+  display: none;
+  position: relative;
+  min-width: 0;
+  border-radius: 1rem 0 0 1rem;
+  overflow: hidden;
+  background: var(--color-sidebar);
+}
+.auth-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.auth-image div {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--color-sidebar);
+  color: white;
+  display: flex;
+  gap: 0.6rem;
+  padding: 1rem;
+}
+.auth-card {
+  padding: clamp(1rem, 5vw, 2.5rem);
+}
+.auth-links {
+  display: grid;
+  gap: 0.5rem;
+}
+.auth-links a,
+.identity-link {
+  font-weight: 650;
+  color: var(--color-sidebar);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.identity-success {
+  border-radius: 0.5rem;
+  background: var(--color-soft);
+  color: var(--color-sidebar);
+  padding: 0.75rem;
+}
+.identity-page {
+  max-width: 50rem;
+}
+.identity-page p {
+  overflow-wrap: anywhere;
+}
+.auth-wait {
+  padding-block: 2rem;
+}
+.avatar-preview {
+  object-fit: cover;
+  border-radius: 50%;
+  width: 96px;
+  height: 96px;
+}
+.avatar-placeholder {
+  color: var(--color-sidebar);
+}
+.preference,
+.pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.preference input {
+  accent-color: var(--color-primary);
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.workspace-nav .sign-out {
+  justify-content: flex-start;
+}
+.sidebar .workspace-nav .sign-out {
+  color: white;
+}
+.sidebar .workspace-nav .sign-out:hover {
+  color: var(--color-sidebar);
+}
+.identity-nav-error {
+  overflow-wrap: anywhere;
+  padding: 0.4rem 0.6rem;
+}
+.account-name {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .auth-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .auth-image {
+    display: block;
+  }
+  .auth-card {
+    border-radius: 0 1rem 1rem 0;
+  }
+  .account-name {
+    display: inline;
+  }
+}
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}

@@ -1,11 +1,15 @@
 openapi: 3.1.0
 info:
   title: FixItNow API
-  version: 0.1.0
-  description: Public service health. Feature resources will use the /api/v1 prefix.
+  version: 0.2.0
+  description: >-
+    Public service health and Module 02 account access. Use the frontend origin for browser login and authenticated
+    mutations.
 servers:
   - url: http://127.0.0.1:3000
     description: Local Express server
+  - url: http://localhost:5173
+    description: Same-origin development frontend and API proxy
 paths:
   /health:
     get:
@@ -27,12 +31,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [data]
+                required:
+                  - data
                 properties:
                   data:
                     type: object
                     additionalProperties: false
-                    required: [status]
+                    required:
+                      - status
                     properties:
                       status:
                         const: ok
@@ -44,6 +50,887 @@ paths:
           $ref: '#/components/responses/Error'
         '500':
           description: Unexpected server error.
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      summary: Register a pending Resident
+      description: A duplicate returns generic 409. The status still signals that the address is registered.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - name
+                - email
+                - password
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  format: password
+                  minLength: 12
+                  maxLength: 72
+                  description: 12 characters minimum, 72 UTF-8 bytes maximum.
+      responses:
+        '201':
+          description: Register a pending Resident
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - account
+                      - pendingVerification
+                    properties:
+                      account:
+                        $ref: '#/components/schemas/Account'
+                      pendingVerification:
+                        type: boolean
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/verify-email:
+    post:
+      operationId: verifyEmail
+      summary: Verify a registered email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+                  writeOnly: true
+      responses:
+        '200':
+          description: Verify a registered email
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - verified
+                    properties:
+                      verified:
+                        type: boolean
+        '422':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Sign in and issue a session cookie
+      description: A trusted Origin is required. A valid password for an active, unverified account receives 403.
+      security: []
+      parameters:
+        - in: header
+          name: Origin
+          required: true
+          description: Exact configured frontend origin.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  format: password
+                  minLength: 1
+                  maxLength: 72
+      responses:
+        '200':
+          description: Sign in and issue a session cookie
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/me:
+    get:
+      operationId: currentAccount
+      summary: Read current account and session expiry
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Read current account and session expiry
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SessionAccount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/csrf:
+    get:
+      operationId: csrfToken
+      summary: Get the session-bound CSRF value
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Get the session-bound CSRF value
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - csrfToken
+                    properties:
+                      csrfToken:
+                        type: string
+                        pattern: ^[A-Za-z0-9_-]{43}$
+        '401':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      summary: Request a password reset email
+      description: If the account is eligible, an email will be sent.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        '200':
+          description: Request a password reset email
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - message
+                    properties:
+                      message:
+                        type: string
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/reset-password:
+    post:
+      operationId: resetPassword
+      summary: Reset password and revoke older sessions
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - token
+                - password
+              properties:
+                token:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+                  writeOnly: true
+                password:
+                  type: string
+                  format: password
+                  minLength: 12
+                  maxLength: 72
+                  description: 12 characters minimum, 72 UTF-8 bytes maximum.
+      responses:
+        '200':
+          description: Reset password and revoke older sessions
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - reset
+                    properties:
+                      reset:
+                        type: boolean
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Clear the session cookie
+      security:
+        - sessionCookie: []
+          csrf: []
+      parameters:
+        - in: header
+          name: Origin
+          required: true
+          description: Exact configured frontend origin.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Clear the session cookie
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+            Set-Cookie:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/resend-verification:
+    post:
+      operationId: resendVerification
+      summary: Request replacement verification email
+      description: If the account is eligible, an email will be sent.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        '200':
+          description: Request replacement verification email
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - message
+                    properties:
+                      message:
+                        type: string
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/profile:
+    get:
+      operationId: getProfile
+      summary: Read own profile
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Read own profile
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateProfile
+      summary: Update own profile
+      security:
+        - sessionCookie: []
+          csrf: []
+      parameters:
+        - in: header
+          name: Origin
+          required: true
+          description: Exact configured frontend origin.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: []
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                phone:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 25
+                emailAlerts:
+                  type: boolean
+              minProperties: 1
+      responses:
+        '200':
+          description: Update own profile
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/profile/avatar:
+    get:
+      operationId: getAvatar
+      summary: Read own private avatar
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Read own private avatar
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: uploadAvatar
+      summary: Replace own private avatar
+      description: One JPEG, PNG, or WebP file, up to 5 MiB, with a 16 megapixel decode limit.
+      security:
+        - sessionCookie: []
+          csrf: []
+      parameters:
+        - in: header
+          name: Origin
+          required: true
+          description: Exact configured frontend origin.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Replace own private avatar
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - hasAvatar
+                      - contentType
+                    properties:
+                      hasAvatar:
+                        type: boolean
+                      contentType:
+                        type: string
+                        enum:
+                          - image/jpeg
+                          - image/png
+                          - image/webp
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/profile/email-change:
+    post:
+      operationId: requestEmailChange
+      summary: Request confirmation at a new address
+      security:
+        - sessionCookie: []
+          csrf: []
+      parameters:
+        - in: header
+          name: Origin
+          required: true
+          description: Exact configured frontend origin.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        '202':
+          description: Request confirmation at a new address
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - pendingEmail
+                    properties:
+                      pendingEmail:
+                        type: string
+                        format: email
+                        maxLength: 254
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/profile/email-change/verify:
+    post:
+      operationId: confirmEmailChange
+      summary: Confirm new address and revoke sessions
+      security:
+        - sessionCookie: []
+          csrf: []
+      parameters:
+        - in: header
+          name: Origin
+          required: true
+          description: Exact configured frontend origin.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+                  writeOnly: true
+      responses:
+        '200':
+          description: Confirm new address and revoke sessions
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - verified
+                    properties:
+                      verified:
+                        type: boolean
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      summary: List accounts with role and activation filters
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum:
+              - Resident
+              - Staff
+              - Admin
+        - in: query
+          name: active
+          schema:
+            type: boolean
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 21474836
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: List accounts with role and activation filters
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListedAccounts'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/users/{id}/active:
+    patch:
+      operationId: setAccountActive
+      summary: Update account activation
+      description: >-
+        Only Admin can act. Self-deactivation, Staff deactivation, and operations leaving no eligible Admin are
+        rejected.
+      security:
+        - sessionCookie: []
+          csrf: []
+      parameters:
+        - in: header
+          name: Origin
+          required: true
+          description: Exact configured frontend origin.
+          schema:
+            type: string
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/AccountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - active
+              properties:
+                active:
+                  type: boolean
+      responses:
+        '200':
+          description: Update account activation
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationID'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '500':
           $ref: '#/components/responses/Error'
 components:
   headers:
@@ -62,11 +949,15 @@ components:
         application/json:
           schema:
             type: object
-            required: [error]
+            required:
+              - error
             properties:
               error:
                 type: object
-                required: [code, message, correlationId]
+                required:
+                  - code
+                  - message
+                  - correlationId
                 properties:
                   code:
                     type: string
@@ -79,3 +970,205 @@ components:
                     type: object
                     additionalProperties:
                       type: string
+    RateLimited:
+      description: Request throttled. Wait the number of seconds in Retry-After.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationID'
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - error
+            properties:
+              error:
+                type: object
+                required:
+                  - code
+                  - message
+                  - correlationId
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+                  correlationId:
+                    type: string
+                    format: uuid
+                  fields:
+                    type: object
+                    additionalProperties:
+                      type: string
+  schemas:
+    AccountId:
+      type: string
+      pattern: ^[1-9][0-9]{0,18}$
+      description: Decimal string representing a positive PostgreSQL bigint.
+    Account:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - email
+        - role
+        - active
+        - verified
+      properties:
+        id:
+          $ref: '#/components/schemas/AccountId'
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          type: string
+          enum:
+            - Resident
+            - Staff
+            - Admin
+        active:
+          type: boolean
+        verified:
+          type: boolean
+    SessionAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - email
+        - role
+        - active
+        - verified
+        - sessionExpiresAt
+      properties:
+        id:
+          $ref: '#/components/schemas/AccountId'
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          type: string
+          enum:
+            - Resident
+            - Staff
+            - Admin
+        active:
+          type: boolean
+        verified:
+          type: boolean
+        sessionExpiresAt:
+          type: string
+          format: date-time
+    Profile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - email
+        - role
+        - active
+        - verified
+        - phone
+        - emailAlerts
+        - hasAvatar
+        - pendingEmail
+      properties:
+        id:
+          $ref: '#/components/schemas/AccountId'
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          type: string
+          enum:
+            - Resident
+            - Staff
+            - Admin
+        active:
+          type: boolean
+        verified:
+          type: boolean
+        phone:
+          type:
+            - string
+            - 'null'
+          maxLength: 25
+        emailAlerts:
+          type: boolean
+        hasAvatar:
+          type: boolean
+        pendingEmail:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - email
+                - expiresAt
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                expiresAt:
+                  type: string
+                  format: date-time
+            - type: 'null'
+    ListedAccounts:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+        meta:
+          type: object
+          additionalProperties: false
+          required:
+            - page
+            - limit
+            - total
+          properties:
+            page:
+              type: integer
+              minimum: 1
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 100
+            total:
+              type: integer
+              minimum: 0
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-fixitnow_session
+      description: Secure, HttpOnly, SameSite=Lax, host-only cookie, path /, 15-minute lifetime.
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Session-bound value obtained from GET /api/v1/auth/csrf.

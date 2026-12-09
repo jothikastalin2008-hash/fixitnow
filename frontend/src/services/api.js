@@ -26,14 +26,22 @@ export function configureApiSession({ getCsrfToken, onSessionExpired }) {
   sessionInterceptor?.();
   const request = api.interceptors.request.use((config) => {
     const method = config.method?.toUpperCase();
-    if (method && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    if (config.sessionRequest) {
       const token = getCsrfToken();
-      if (token) config.headers.set('X-CSRF-Token', token);
+      config.sessionAtDispatch = token;
+      if (method && !['GET', 'HEAD', 'OPTIONS'].includes(method) && token) {
+        config.headers.set('X-CSRF-Token', token);
+      }
     }
     return config;
   });
   const response = api.interceptors.response.use(undefined, (error) => {
-    if (error.response?.status === 401) onSessionExpired();
+    if (
+      error.response?.status === 401 &&
+      error.config?.sessionRequest &&
+      error.config.sessionAtDispatch === getCsrfToken()
+    )
+      onSessionExpired();
     return Promise.reject(error);
   });
 

@@ -43,6 +43,8 @@ The embedded collage and crops cover 16 screens. The landing page, verification,
 
 On 2026-12-09 the requester authorized Module 01 implementation, dependency installation, and local verification. The trackable environment templates use `env.example`. The public role previews provide routing and layout for use before account access. Starting Module 02 requires the requester's explicit approval.
 
+On 2026-12-09 the requester approved Module 02 and its 15-minute IP and account throttling windows, 24-hour email-change tokens, and decimal-string account IDs. Approved limits per window are 60/10 for login, 20/5 for registration, and 30/5 each for resend, forgot password, and reset. Local tests use loopback SMTP capture. Deployments configure real SMTP with TLS. Avatars use private filesystem storage with one 5 MiB image per request, a 5 MiB plus 64 KiB aggregate limit, and a 16-megapixel decode limit. Login uses the required trusted Origin, and authenticated mutations use the dedicated session-bound CSRF token. Starting Module 03 requires the requester's explicit approval.
+
 ## Open decisions
 
 | Resolve before | Question |

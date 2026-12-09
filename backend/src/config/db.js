@@ -33,6 +33,21 @@ export async function withClient(pool, operation) {
   }
 }
 
+export function transactionFor(pool) {
+  return (operation) =>
+    withClient(pool, async (db) => {
+      await db.query('BEGIN');
+      try {
+        const result = await operation(db);
+        await db.query('COMMIT');
+        return result;
+      } catch (error) {
+        await db.query('ROLLBACK');
+        throw error;
+      }
+    });
+}
+
 export async function checkDatabase(client) {
   const {
     rows: [settings],

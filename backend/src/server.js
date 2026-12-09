@@ -3,6 +3,8 @@ import { pathToFileURL } from 'node:url';
 import { createApp } from './app.js';
 import { checkRuntimeRole, createPool, withClient } from './config/db.js';
 import { readDatabaseConfig, readHttpConfig } from './config/env.js';
+import { identityRoutes } from './config/identity.js';
+import { readIdentityConfig } from './config/identity-env.js';
 import { log, safeDatabaseCode } from './utils/log.js';
 
 export async function listen(app, { host, port }) {
@@ -103,11 +105,22 @@ async function main() {
   try {
     const config = readHttpConfig();
     const database = readDatabaseConfig();
+    const identity = readIdentityConfig(process.env, config);
     stage = 'database';
     pool = createPool(database, log);
     await withClient(pool, checkRuntimeRole);
+    stage = 'identity';
+    const featureRoutes = await identityRoutes({
+      pool,
+      log,
+      config: identity,
+      appOrigin: config.appOrigin,
+    });
     stage = 'listen';
-    const server = await listen(createApp({ config, log }), config);
+    const server = await listen(
+      createApp({ config, log, featureRoutes }),
+      config,
+    );
     const shutdown = createShutdown({
       server,
       pool,

@@ -37,7 +37,11 @@ test('PostgreSQL migration order, retry, least privilege, and rollback', async (
     );
     assert.deepEqual(
       rows.map(({ filename }) => filename),
-      ['0001_public_schema.sql'],
+      [
+        '0001_public_schema.sql',
+        '0002_identity.sql',
+        '0003_auth_rate_limits.sql',
+      ],
     );
 
     await withClient(runtime, checkRuntimeRole);
@@ -54,10 +58,10 @@ test('PostgreSQL migration order, retry, least privilege, and rollback', async (
       recursive: true,
     });
     await writeFile(
-      join(fixture, '0002_smoke_table.sql'),
+      join(fixture, '0004_smoke_table.sql'),
       'CREATE TABLE public.module_01_smoke (value int);',
     );
-    await writeFile(join(fixture, '0003_smoke_failure.sql'), 'SELECT 1 / 0;');
+    await writeFile(join(fixture, '0005_smoke_failure.sql'), 'SELECT 1 / 0;');
     await assert.rejects(migrate(migrator, pathToFileURL(fixture + sep)), {
       code: '22012',
     });
@@ -68,7 +72,7 @@ test('PostgreSQL migration order, retry, least privilege, and rollback', async (
       SELECT to_regclass('public.module_01_smoke') AS smoke_table,
              (SELECT count(*)::int FROM fixitnow_meta.migrations) AS migration_count
     `);
-    assert.deepEqual(check, { smoke_table: null, migration_count: 1 });
+    assert.deepEqual(check, { smoke_table: null, migration_count: 3 });
   } finally {
     await Promise.all([runtime.end(), migrator.end()]);
     await rm(fixture, { recursive: true, force: true });

@@ -38,6 +38,10 @@ export async function migrate(pool, directory = migrationDirectory) {
     await client.query('BEGIN');
     try {
       await client.query('SELECT pg_advisory_xact_lock($1)', [17001001]);
+      await client.query(
+        "SELECT set_config('fixitnow.runtime_role', $1, true)",
+        [process.env.DB_USER || ''],
+      );
       await client.query(`
         CREATE SCHEMA IF NOT EXISTS fixitnow_meta;
         REVOKE ALL ON SCHEMA fixitnow_meta FROM PUBLIC;

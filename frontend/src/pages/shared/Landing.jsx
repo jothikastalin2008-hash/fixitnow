@@ -19,9 +19,14 @@ export default function Landing() {
             One place for residents to report issues, technicians to manage
             repairs, and administrators to keep work moving.
           </p>
-          <a className="button button--hero" href="#workspaces">
-            Explore workspaces <ArrowDown size={18} aria-hidden="true" />
-          </a>
+          <div className="landing-actions">
+            <Button to="/login" variant="hero">
+              Sign in <ArrowUpRight size={18} aria-hidden="true" />
+            </Button>
+            <a className="button button--secondary" href="#workspaces">
+              Explore workspaces <ArrowDown size={18} aria-hidden="true" />
+            </a>
+          </div>
         </div>
         <img
           src={building}
@@ -39,8 +44,7 @@ export default function Landing() {
       >
         <h2 id="workspace-heading">Choose a workspace</h2>
         <p className="muted">
-          Preview the layout for each role. Account access will be available
-          when sign-in is enabled.
+          Preview the layout for each role or sign in to access your account.
         </p>
         <div className="workspace-grid">
           {workspaces.map(({ id, name, summary, icon: Icon }) => (
@@ -50,7 +54,11 @@ export default function Landing() {
               </div>
               <h3>{name}</h3>
               <p className="muted">{summary}</p>
-              <Button to={`/${id}`} variant="plain" className="workspace-link">
+              <Button
+                to={`/preview/${id}`}
+                variant="plain"
+                className="workspace-link"
+              >
                 Open {name.toLowerCase()} preview{' '}
                 <ArrowUpRight size={17} aria-hidden="true" />
               </Button>

@@ -1,3 +1,5 @@
+import { IdentityError } from '../utils/identity-error.js';
+
 const responses = {
   400: ['BAD_REQUEST', 'The request is malformed.'],
   401: ['UNAUTHENTICATED', 'Sign in to continue.'],
@@ -11,10 +13,17 @@ const responses = {
   500: ['INTERNAL_ERROR', 'An unexpected server error occurred.'],
 };
 
-export function sendError(res, status) {
-  const [code, message] = responses[status];
+export function sendError(res, status, details = {}) {
+  const [defaultCode, defaultMessage] = responses[status];
+  const {
+    code = defaultCode,
+    message = defaultMessage,
+    fields,
+    retryAfter,
+  } = details;
+  if (retryAfter) res.set('Retry-After', String(retryAfter));
   res.status(status).json({
-    error: { code, message, correlationId: res.locals.correlationId },
+    error: { code, message, fields, correlationId: res.locals.correlationId },
   });
 }
 
@@ -39,6 +48,10 @@ export function errorHandler(log) {
       res.destroy();
       return;
     }
-    sendError(res, status);
+    sendError(
+      res,
+      status,
+      error instanceof IdentityError ? error.publicDetails : undefined,
+    );
   };
 }

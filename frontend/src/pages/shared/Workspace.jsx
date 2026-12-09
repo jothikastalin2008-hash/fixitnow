@@ -2,7 +2,7 @@ import { ArrowRight, Info } from 'lucide-react';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
 
-export default function Workspace({ workspace }) {
+export default function Workspace({ workspace, preview = false }) {
   const Icon = workspace.icon;
   return (
     <>
@@ -19,8 +19,16 @@ export default function Workspace({ workspace }) {
       <div className="preview-note">
         <Info size={20} aria-hidden="true" />
         <p>
-          <strong>Workspace preview.</strong> Sign-in and live maintenance data
-          will be available in later modules.
+          {preview ? (
+            <>
+              <strong>Workspace preview.</strong>{' '}
+              <Button variant="plain" to="/login">
+                Sign in to manage your account
+              </Button>
+            </>
+          ) : (
+            'Your profile and settings are available in the workspace navigation.'
+          )}
         </p>
       </div>
       <section aria-labelledby="workflow-heading">

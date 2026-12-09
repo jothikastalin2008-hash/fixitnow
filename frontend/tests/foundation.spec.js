@@ -49,7 +49,7 @@ test.describe('T17 at 320 px', () => {
     test(`${role} drawer works by keyboard and the guide fits`, async ({
       page,
     }) => {
-      await page.goto(`/${role.toLowerCase()}`);
+      await page.goto(`/preview/${role.toLowerCase()}`);
       await expect(
         page.getByRole('heading', { name: `${role} dashboard` }),
       ).toBeVisible();
@@ -99,7 +99,7 @@ test('tablet uses the drawer and desktop exposes a 240 px sidebar', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 768, height: 900 });
-  await page.goto('/resident');
+  await page.goto('/preview/resident');
   await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible();
   await expectNoPageOverflow(page);
   await page.setViewportSize({ width: 992, height: 900 });

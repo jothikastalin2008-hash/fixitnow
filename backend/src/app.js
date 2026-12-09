@@ -10,6 +10,7 @@ export function createApp({ config, log, featureRoutes = express.Router() }) {
   app.disable('x-powered-by');
   app.enable('case sensitive routing');
   app.enable('strict routing');
+  if (config.trustLoopbackProxy) app.set('trust proxy', 'loopback');
   app.use(requestLog(log));
   app.use(
     helmet({

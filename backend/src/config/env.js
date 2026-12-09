@@ -58,11 +58,15 @@ export function readHttpConfig(env = process.env) {
   const host = env.HOST || '127.0.0.1';
   if (!/^[\w.:-]+$/.test(host) || host.includes('_'))
     throw new Error('HOST must be a hostname or IP address');
+  const trustLoopbackProxy = env.TRUST_LOOPBACK_PROXY || 'false';
+  if (!['true', 'false'].includes(trustLoopbackProxy))
+    throw new Error('TRUST_LOOPBACK_PROXY must be true or false');
 
   return {
     host,
     port: integer(env.PORT, 3000, 'PORT', 1, 65535),
     appOrigin,
+    trustLoopbackProxy: trustLoopbackProxy === 'true',
     corsOrigins: origins,
     corsCredentials: credentials === 'true',
     https: new URL(appOrigin).protocol === 'https:',

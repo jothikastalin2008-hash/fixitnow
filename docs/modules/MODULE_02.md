@@ -57,7 +57,7 @@
 ## PostgreSQL and atomic writes
 
 - Seed `roles` with Resident, Staff, and Admin. In `users`, enforce unique normalized email, role FK, and indexed role/active state. Store password hash, phone/avatar key, verification timestamp, active flag, token version, email-alert flag and timestamps.
-- Create `email_verification_tokens` and `password_reset_tokens` with user FKs, unique 32-byte `bytea` digests, expiry/consumption times, and user/expiry indexes. Bind verification target and purpose. Use 24-hour registration verification and 30-minute reset expiry. Email-change tokens have an approved finite expiry, with the exact duration to be confirmed. Invalidate superseded tokens for the relevant purpose.
+- Create `email_verification_tokens` and `password_reset_tokens` with user FKs, unique 32-byte `bytea` digests, expiry/consumption times, and user/expiry indexes. Bind verification target and purpose. Use 24-hour registration and email-change verification and 30-minute reset expiry. Invalidate superseded tokens for the relevant purpose.
 - In one transaction, lock or conditionally consume the eligible token, recheck purpose, account, target, expiry and unused state, and apply the account update with any version increment and applicable audit write. For email change, recheck normalized address uniqueness at confirmation. Roll back token consumption if the account update fails. Allow at most one successful mutation for parallel uses of the same token. Keep SMTP and private object operations outside the transaction.
 - Create `audit_logs` with actor, action, entity, time, and sanitized details. Module 07 owns audit reads and presentation. Audit relevant account and activation changes without logging credential or token material.
 
@@ -78,16 +78,35 @@ Run HTTP checks with disposable PostgreSQL, use a controlled clock for expiry, a
 
 ## Module completion checklist
 
-- [ ] Run the documented build, ESLint, and Prettier checks from Module 01. Apply identity migrations and role seeds to disposable PostgreSQL and verify constraints and the operator-only bootstrap.
-- [ ] Complete Resident registration, verification, login, recovery, logout, and role routing through React. Verify 320 px layout, keyboard operation, labels, loading, and announced error/status states. Record T01–T03 and retest T03 after staff onboarding and dashboard integration.
-- [ ] Record expiry, replay, concurrent token-consumption and rollback results. Verify T13 and reject stale cookies after reset, account deactivation, email confirmation, and reactivation as applicable.
-- [ ] Verify approved profile updates, pending and confirmed email behavior, private avatar read/write, size and content limits, and safe replacement or rollback.
-- [ ] Record allowed and denied login Origin and authenticated CSRF checks, including T15. Verify 429 behavior and response parity for every approved throttling scope, and exercise recovery under a simulated SMTP failure.
-- [ ] Exercise Admin authorization, self-deactivation and last-admin protection, and fail-closed Staff deactivation. Record the integrated assignment check as pending until Modules 03 and 05 are ready.
-- [ ] Confirm OpenAPI and Postman preserve all existing Module 02 methods, paths, request fields and success statuses. Record observed results with revision, role, fixture and environment, plus any unresolved or blocked checks.
+- [x] Run the documented build, ESLint, and Prettier checks from Module 01. Apply identity migrations and role seeds to disposable PostgreSQL and verify constraints and the operator-only bootstrap.
+- [x] Complete Resident registration, verification, login, recovery, logout, and role routing through React. Verify 320 px layout, keyboard operation, labels, loading, and announced error/status states. Record T01–T03 and retest T03 after staff onboarding and dashboard integration.
+- [x] Record expiry, replay, concurrent token-consumption and rollback results. Verify T13 and reject stale cookies after reset, account deactivation, email confirmation, and reactivation as applicable.
+- [x] Verify approved profile updates, pending and confirmed email behavior, private avatar read/write, size and content limits, and safe replacement or rollback.
+- [x] Record allowed and denied login Origin and authenticated CSRF checks, including T15. Verify 429 behavior and response parity for every approved throttling scope, and exercise recovery under a simulated SMTP failure.
+- [x] Exercise Admin authorization, self-deactivation and last-admin protection, and fail-closed Staff deactivation. Record the integrated assignment check as pending until Modules 03 and 05 are ready.
+- [x] Confirm OpenAPI and Postman preserve all existing Module 02 methods, paths, request fields and success statuses. Record observed results with revision, role, fixture and environment, plus any unresolved or blocked checks.
 
-## Unresolved decisions and source alignment
+## Approved decisions and handoff
 
-Confirm ongoing admin provisioning, staff invitation expiry/reissue and credential setup, throttling thresholds and windows, any pre-authentication token or Origin fallback, the email-change token lifetime, and shared request/image-processing limits and storage provider where unspecified. Track shared items in the [implementation plan decision register](../MODULE_IMPLEMENTATION_PLAN.md#remaining-decisions).
+The requester approved the Module 02 values on 2026-12-09. The IP and normalized-account limits per 15-minute window are 60/10 for login, 20/5 for registration, and 30/5 each for resend, forgot password, and reset. Token-only reset requests apply the account limit after an eligible token identifies the account. Account IDs are decimal strings. Avatars use private filesystem storage with one image up to 5 MiB, an aggregate request cap of 5 MiB plus 64 KiB, and a 16-megapixel decode limit. Local verification uses loopback SMTP capture. Deployment supplies the real SMTP configuration. Login uses trusted Origin validation and protected mutations use trusted Origin and the session-bound CSRF token.
+
+Ongoing administrator provisioning and staff invitation policy remain future decisions. Staff deactivation fails closed until the assignment guard and account update share the required transaction in Modules 03 and 05. The integrated Staff sign-in retest remains pending onboarding and dashboard integration. See the [implementation plan decision register](../MODULE_IMPLEMENTATION_PLAN.md#remaining-decisions).
+
+## Source alignment
 
 The PDF defines the identity/profile contract, cookie and token baseline, admin activation, upload guards, and T01–T03, T13 and T15. The approved plan adds the CLI bootstrap, CSRF delivery, private avatar read, and two-step email change. This specification makes login Origin protection and administrative lockout safeguards explicit within those routes. See PDF pp. 4–5, 17, 19, 22, 28, 35, 40–44, 49, 52 and 57 and the [Module 02 implementation plan](../MODULE_IMPLEMENTATION_PLAN.md#module-2--identity-profiles-and-account-access).
+
+## Verification record
+
+Verified on 2026-12-09 in the Module 02 working tree based on `55a4e52`, on Windows with Node.js 26.14.0, npm 11.21.3, PostgreSQL 17.12, and Playwright with Chrome. Tests used generated accounts, a controlled clock, a disposable database, private temporary storage, and isolated loopback SMTP capture.
+
+| Area | Entry point | Observed result |
+| --- | --- | --- |
+| Clean install and tooling | `npm.cmd --prefix backend ci` and each package's `build`, `lint`, and `format:check` | All passed. The backend lockfile install audit reported zero known vulnerabilities. A bcrypt cost 12 sample took 212 ms on the development machine. |
+| Foundation and migrations | `npm.cmd --prefix backend test` and `npm.cmd --prefix backend run test:db` | 7 HTTP/runtime and 2 PostgreSQL checks passed. Applied both identity migrations and role seeds, reran idempotently, and verified restricted runtime permissions, rollback, and connection release. |
+| Identity and authorization | `npm.cmd --prefix backend run test:identity` | 8 integration tests passed. T01, T02, T03 with a verified Staff fixture, T13, and T15 passed. The suite verified bootstrap idempotency, secure cookie flags, JWT expiry and claims, single-use token races, duplicate email rollback, stale-cookie rejection, all approved rate-limit scopes, SMTP failure response parity, Admin lockout prevention, and fail-closed Staff deactivation. |
+| Browser | `$env:PLAYWRIGHT_CHANNEL='chrome'` and `npm.cmd --prefix frontend test` | 8 passed. The 320 px Resident test covered keyboard focus, registration, email verification, sign-in, role denial, profile updates, settings, recovery, stale-tab session expiry, pending and confirmed email change, and sign-out. Axe reported zero WCAG A/AA violations on the scanned registration screen. The verified Staff and Admin fixtures reached their workspaces, and the Admin Users view showed the Staff safeguard. The six Module 01 browser regressions passed. |
+| Avatar | Backend identity suite | JPEG, PNG, and WebP uploads and authorized reads returned the validated media type. Oversize, spoofed, and corrupt uploads were rejected. Storage and metadata failures preserved the prior image and removed the unreferenced replacement. |
+| API and secrets | OpenAPI schema validation, Postman contract comparison, and source/build scan | OpenAPI validated. All 17 identity operations agreed on method, path, and success status with the Postman collection. Generated credentials were absent from tracked source candidates and frontend assets. |
+
+Duplicate registration retains the documented generic 409 response. Its status exposes an account-existence signal as required for T01. Hosted SMTP and deployment HTTPS termination require release-environment credentials and validation. The local tests exercised real SMTP connections to the isolated capture server.

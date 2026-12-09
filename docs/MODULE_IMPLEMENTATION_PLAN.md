@@ -51,8 +51,8 @@ The route names and field names added below are implementation contract choices 
 
 | Confirm before | What remains open and what it affects |
 | --- | --- |
-| M2 account and session | Confirm ongoing admin provisioning after bootstrap, staff invitation link expiry/reissue and credential-setup details, IP/account throttling thresholds, and any additional pre-authentication origin/token requirements. |
-| M2/M4/M5 media and identifiers | Own-profile avatar serving is planned. Confirm any additional viewers, request-level media limits beyond the PDF's 5 MB per image, and the storage adapter per environment. Confirm lossless JSON representation of PostgreSQL `bigint` IDs and complaint-reference generation format. |
+| Future account provisioning | Confirm ongoing admin provisioning after the first-admin CLI and Module 03 staff invitation expiry, reissue, and credential setup. Module 02 uses the approved login Origin and session-bound CSRF contracts. |
+| M4/M5 media and identifiers | Module 02 returns decimal-string account IDs and serves private avatars to the owner. Confirm attachment and evidence viewers, request-level limits for those operations, the storage adapter in each release environment, and complaint-reference generation. |
 | M3/M5 workforce | Confirm how availability changes are triggered, the handling of specialization changes on existing work, and scoped staff history for ended assignments. The `BUSY` rule is settled. |
 | M4–M6 lifecycle edges | Confirm recipients and email eligibility where the PDF does not specify them, assignment end timing on normal resolution/closure, feedback treatment across reopen, and how report projections represent reopened work. |
 | M7 metric semantics | Confirm date/timezone boundaries for report filters, which priority matches historical/pending tickets, how historical versus active technician attribution works, and formulas for resolution rate and reopened tickets. Confirm whether to enable the optional export and its contract. |
